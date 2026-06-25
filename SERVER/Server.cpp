@@ -278,15 +278,24 @@ void Server::handlePass(std::string msj, int fd)
     currclient->sendMessage(NumericReply::formatReply(serverName, 464, "*", "", "Password incorrect"));
 }
 
+bool isSpecial(char c)
+{
+    return (c == '[' || c == ']' || c == '\\' || c == '`' || 
+            c == '_' || c == '^' || c == '{' || c == '|' || c == '}');
+}
+
 bool isValidNick(const std::string& nick)
 {
-    if (nick.empty())
+    if (nick.size() > 9)
+        return false;
+
+    if (!std::isalpha(nick[0]) && !isSpecial(nick[0]))
         return false;
     
-    for (size_t i = 0; i < nick.size(); i++)
+    for (size_t i = 1; i < nick.size(); i++)
     {
         char c = nick[i];
-        if (c == '\0' || c == '\r' || c == '\n' || c == ' ' || c == ':')
+        if (!std::isalpha(c) && !std::isdigit(c) && !isSpecial(c) && c != '-')
             return false;
     }
     return true;
@@ -310,7 +319,10 @@ void Server::handleNick(std::string msj, int fd)
         nick += arg[i];
     }
     if(nick.empty())
+    {
         currclient->sendMessage(NumericReply::formatReply(serverName, 431, "*", "", "No nickname given"));
+        return ;
+    }
     if (!isValidNick(nick))
     {
         currclient->sendMessage(NumericReply::formatReply(serverName, 432, "*", nick, "Erroneous nickname"));
