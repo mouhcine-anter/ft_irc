@@ -1,115 +1,75 @@
-*This project has been created as part of the 42 curriculum by \<mel-hamm\>, \<manter\>, \<moel-hai\>.*
+# ft_irc
 
----
+> A fully working **IRC server** written in C++98 — it speaks the real IRC protocol, so you can connect with an actual IRC client, join channels, chat, and run channel-operator commands. A 1337 (42 Network) project.
 
-# ft_irc — Internet Relay Chat Server
+![C++](https://img.shields.io/badge/C%2B%2B-00599C?style=flat-square&logo=cplusplus&logoColor=white)
+![Protocol](https://img.shields.io/badge/protocol-IRC-1E90FF?style=flat-square)
+![Sockets](https://img.shields.io/badge/TCP-sockets-444444?style=flat-square)
+![1337](https://img.shields.io/badge/1337-42%20Network-000000?style=flat-square)
 
-## Description
+## Overview
 
-ft_irc is IRC server implemented in C++98. The goal is to create a server that communicates over TCP/IP and is compatible with real IRC clients, following the IRC protocol as defined in RFC 2812.
-
-The server handles multiple simultaneous clients using a single `poll()` call for all I/O operations (non-blocking). It supports channel creation, user authentication, private messaging, and channel operator commands. And a bonus IRC bot.
-
----
-
-## Instructions
-
-### Requirements
-
-- C++ compiler supporting C++98 (`c++` with `-std=c++98`)
-- A compatible IRC client (reference client: **LimeChat**)
-
-### Compilation
-
-```bash
-make
-```
-This produces the `ircserv` executable. Other Makefile rules:
-
-```bash
-make clean    # remove object files
-make fclean   # remove object files and binary
-make re       # full recompile
-```
-
-### Running the server
-
-```bash
-./ircserv <port> <password>
-```
-
-- `port` — the port number the server listens on (e.g. `6667`)
-- `password` — the connection password clients must provide
-
-Example:
-```bash
-./ircserv 6667 mypassword
-```
-
-### Connecting with LimeChat
-
-1. Open LimeChat → **Server → Add Server**
-2. Set **Server** to `127.0.0.1`, **Port** to `6667`, **Password** to your server password
-3. Disable SSL
-4. Click **Connect**
-5. Join a channel with `/join #general`
-
-### Connecting with nc (for testing)
-
-```bash
-nc -C 127.0.0.1 6667
-PASS mypassword
-NICK yournick
-USER yournick 0 * :Your Name
-JOIN #general
-PRIVMSG #general :Hello!
-```
-
-### Running the Bot (bonus)
-
-```bash
-./ircbot <port> <password>
-```
-
-The bot connects to the server on `127.0.0.1` at the given port. Send it a private message saying `Hi bot` and it will respond. Any other message gets a `Huuh??` reply.
-
----
+ft_irc implements an **IRC server** from scratch: it listens on a TCP port, accepts many clients at once over a single **non-blocking** event loop (`poll`), parses the IRC protocol, and routes messages between users and channels — replying with the correct **numeric codes** so standard IRC clients (e.g. irssi, HexChat) work against it. Authentication is handled with a connection password.
 
 ## Features
 
-### Mandatory
-- Multi-client support using non-blocking I/O with `poll()`
-- TCP/IP (IPv4) communication
-- Client authentication: `PASS`, `NICK`, `USER`
-- Channel creation and joining: `JOIN`
-- Private messaging to channels and users: `PRIVMSG`
-- Channel operator commands:
-  - `KICK` — eject a client from a channel
-  - `INVITE` — invite a client to a channel
-  - `TOPIC` — view or change the channel topic
-  - `MODE` — set channel modes: `+i` (invite-only), `+t` (topic restriction), `+k` (key/password), `+o` (operator privilege), `+l` (user limit)
+**Connection & auth**
+- `PASS`, `NICK`, `USER` registration handshake with a server password.
+- Multiple simultaneous clients handled with a single `poll()` loop — no blocking, no busy-waiting.
 
-### Bonus
-- IRC bot that responds to `Hi bot` with a greeting
-- File transfer support (handled via DCC through PRIVMSG, compatible with LimeChat)
+**Messaging**
+- `PRIVMSG` — direct messages between users and to channels.
+- Proper **numeric replies** (`IRCNumerics.hpp`) and broadcast replies to channels.
+
+**Channels & operators**
+- `JOIN`, `PART`, `TOPIC`
+- Operator commands: `KICK`, `INVITE`, `TOPIC`, and `MODE` with the required channel modes:
+  - `i` invite-only · `t` topic restricted to operators · `k` channel key (password) · `o` grant/revoke operator · `l` user limit
+
+**Bonus**
+- A **bot** (`Bonus/`) that connects as a client and responds to commands.
+
+## Build & run
+
+```bash
+git clone https://github.com/mouhcine-anter/ft_irc.git
+cd ft_irc
+make
+./ircserv <port> <password>
+```
+Then connect with any IRC client:
+```text
+/connect 127.0.0.1 <port>
+/pass <password>
+/nick mouhcine
+/join #42
+```
+
+## Repository layout
+
+```
+SERVER/    the poll() event loop, connection handling
+CLIENT/    per-client state (nick, user, buffers)
+CHANNEL/   channel state, members, modes, topic
+CMDs/      one class per command (Join, Kick, Invite, Topic, Mode, Privmsg…)
+REPLY/     numeric replies and channel broadcasts
+Bonus/     the IRC bot
+```
+
+## What I learned
+
+- **Network programming**: TCP sockets, `poll()`-based multiplexing, non-blocking I/O.
+- Parsing a real **text protocol** and handling partial/buffered messages.
+- Designing clean **OOP** with a command pattern (one class per IRC command).
+- Managing shared server state: clients, channels, operator privileges, and modes.
+
+## Tech
+
+`C++98` · `TCP sockets` · `poll()` · `IRC protocol` · `OOP` · `Make`
 
 ---
 
-## Resources
+**Author:** Mouhcine Anter
+[LinkedIn](https://www.linkedin.com/in/mouhcine-anter-bb9b712b6/) · [GitHub](https://github.com/mouhcine-anter)
 
-### IRC Protocol References
-- [RFC 2812 — IRC Client Protocol](https://www.rfc-editor.org/rfc/rfc2812)
-- [Modern IRC Documentation](https://modern.ircdocs.horse/)
-### Tools
-- [LimeChat IRC Client](http://limechat.net/mac/) — reference client used for testing and evaluation
-
-### AI Usage
-
-Claude.ai was used throughout this project in the following ways:
-
-- **Architecture design** — reasoning through the Command Pattern, class relationships between `Client`, `Channel`, `Server`, and the `ACommand` interface
-- **Bug identification** — identifying issues such as dangling `Client*` pointers after disconnect, double-close of file descriptors in the server destructor, and uninitialized parameters.
-- **RFC clarification** — querying specific RFC 2812 behavior such as the JOIN 0, numeric reply codes per command, trailing parameter rules, and grammar Syntax.
-- **Code review** — reviewing command implementations (JOIN, PRIVMSG, MODE) for logic errors, crash risks, and missing edge cases
-
-All AI-generated content was reviewed, tested, and understood before being included in the project.
+<sub>Built as part of the 1337 (42 Network) curriculum.</sub>
